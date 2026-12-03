@@ -1,0 +1,20 @@
+# tab/CHANGELOG
+
+## 20261203
+
+0.0.0: + TAB::Client, which is able to retrieve TAB's historical racing results
+
+1. + TAB::Client#historical_results_service_racing(jurisdiction:, date:): A day's meetings.
+2. + TAB::Client#historical_results_service_racing_races(jurisdiction:, date:, venue_mnemonic:, race_type:, race_number:): A race's results.
+3. + TAB::Client#follow(url): A link a response gives, under TAB's API alone.
+4. + TAB::Client#driver, #shutdown: Chrome, started at the first request, or a browser given, which is left running. TAB's API answers nothing but a browser.
+5. + TAB::Client.new(headless:, user_agent:), TAB::Client::USER_AGENT: Chrome runs headless unless given headless: false. Headless, it sends a Chrome window's user agent unless given another, since TAB refuses headless Chrome's own.
+6. + TAB::Client#request_interval: A second between requests, unless given.
+7. + TAB::Error, TAB::APIError, TAB::NotFoundError
+8. + TAB::VERSION
+9. + lib/tab.rb
+10. + tab.rb.gemspec, Gemfile
+11. + Rakefile: The test task leaves out test/live, which test:live runs.
+12. + test/helper.rb, test/gemspec_test.rb, test/TAB/Client_test.rb, test/TAB/VERSION_test.rb
+13. + test/live/Client_test.rb: Asks TAB itself.
+14. + CHANGELOG, LICENSE, README.md, TODO
