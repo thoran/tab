@@ -30,7 +30,7 @@ $ gem install tab.rb
   # => {"meetings" => [{"meetingName" => "SANDOWN", "location" => "VIC", "venueMnemonic" => "M", "raceType" => "R", "meetingDate" => "2026-12-02", "weatherCondition" => ..., "trackCondition" => ..., "races" => [...], ...}, ...]}
   tab_client.shutdown # Quits the browser the client started.
 ```
-The date is a Date, or a String as `'2026-12-02'`. The jurisdiction is TAB's, as `'VIC'` or `'NSW'`. A meeting's `raceType` is `R` for thoroughbreds, `H` for harness and `G` for greyhounds.
+The date is a Date, a Time, or a String as `'2026-12-02'` or in another ISO 8601 form, as `'20261202'`. The jurisdiction is TAB's, as `'VIC'` or `'NSW'`. A meeting's `raceType` is `R` for thoroughbreds, `H` for harness and `G` for greyhounds.
 
 ### A race
 Each race in a day's meetings links to its results:
@@ -53,9 +53,9 @@ Each method returns the JSON as TAB gives it, parsed.
 
 ### Errors
 
-A date TAB has no results for raises `TAB::NotFoundError`. Any other error TAB gives, and a page which isn't JSON, raise `TAB::APIError`. Both are `TAB::Error`s, with the `code`, `message` and `body`.
+A date TAB has no results for raises `TAB::NotFoundError`. TAB also says this of days and races it has, at any pace, though more often the closer together the requests, so a date or race not found is worth asking for again later. Any other error TAB gives, and a page which isn't JSON, raise `TAB::APIError`. Both are `TAB::Error`s, with the `code`, `message` and `body`.
 
-Where a required argument is missing, the method raises an `ArgumentError` naming each one, before starting the browser.
+Where a required argument is missing, the method raises an `ArgumentError` naming each one, and where the date isn't one, an `ArgumentError` naming it, before starting the browser.
 
 ### The browser
 
@@ -84,6 +84,23 @@ Given a logger, the client logs each URL it gets, and any error TAB gives:
 ```ruby
   TAB::Client.new(logger: Logger.new($stdout))
 ```
+
+### Saving results
+
+An archive saves a day's meetings, and each race, to a directory, as TAB gives them:
+```ruby
+  tab_archive = TAB::Archive.new(client: tab_client, directory: '/path/to/results')
+  tab_archive.add(jurisdiction: 'VIC', date: '2026-10-02', race_types: ['R'])
+  # => {saved: 218, present: 0, not_found: ["/path/to/results/VIC/2026-10-02/O-R-6.json", ...]}
+```
+```
+  /path/to/results/VIC/2026-10-02/meetings.json
+  /path/to/results/VIC/2026-10-02/A-R-1.json   # the race link's venue mnemonic, race type and race number
+  ...
+```
+What's already saved isn't asked for again, so a day added again saves only what's missing. `race_types:` saves the races of those types alone, by the race type in each race's link, which can differ from its meeting's; without it, every race is saved. The day's meetings are saved whole.
+
+A day or race TAB has no results for is saved as nothing, and named in `not_found`, so as adding it again later asks again. Meetings overseas can share a venue mnemonic, and so a race's link, which gives one race alone; some such links are not found. Any other error stops the archive, keeping what's saved.
 
 ## Tests
 

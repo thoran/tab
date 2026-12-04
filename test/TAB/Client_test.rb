@@ -76,6 +76,25 @@ describe TAB::Client do
       _(client.driver.gets).must_equal([url(day_path)])
     end
 
+    it "takes a Time" do
+      client = client_for({url(day_path) => '{"meetings":[]}'})
+      client.historical_results_service_racing(jurisdiction: 'VIC', date: Time.new(2026, 12, 2, 23, 30))
+      _(client.driver.gets).must_equal([url(day_path)])
+    end
+
+    it "takes a date in another ISO 8601 form" do
+      client = client_for({url(day_path) => '{"meetings":[]}'})
+      client.historical_results_service_racing(jurisdiction: 'VIC', date: '20261202')
+      _(client.driver.gets).must_equal([url(day_path)])
+    end
+
+    it "refuses a date which isn't one, before starting a browser" do
+      client = TAB::Client.new
+      error = _{client.historical_results_service_racing(jurisdiction: 'VIC', date: '2026-02-30')}.must_raise(ArgumentError)
+      _(error.message).must_equal('2026-02-30 is not a date.')
+      _(client.instance_variable_get(:@driver)).must_be_nil
+    end
+
     it "escapes the jurisdiction" do
       client = client_for({url('/historical-results-service/A%2FB/racing/2026-12-02') => '{}'})
       client.historical_results_service_racing(jurisdiction: 'A/B', date: '2026-12-02')

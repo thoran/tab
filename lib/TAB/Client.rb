@@ -1,6 +1,7 @@
 # TAB/Client.rb
 # TAB::Client
 
+require 'date'
 require 'json'
 require 'selenium-webdriver'
 require 'uri'
@@ -69,7 +70,9 @@ module TAB
     end
 
     def iso8601_date(date)
-      date.respond_to?(:strftime) ? date.strftime('%Y-%m-%d') : date.to_s
+      (date.respond_to?(:to_date) ? date.to_date : Date.iso8601(date.to_s)).iso8601
+    rescue Date::Error
+      raise ArgumentError, "#{date} is not a date."
     end
 
     def get(path:)
