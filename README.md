@@ -90,17 +90,17 @@ Given a logger, the client logs each URL it gets, and any error TAB gives:
 An archive saves a day's meetings, and each race, to a directory, as TAB gives them:
 ```ruby
   tab_archive = TAB::Archive.new(client: tab_client, directory: '/path/to/results')
-  tab_archive.add(jurisdiction: 'VIC', date: '2026-10-02', race_types: ['R'])
-  # => {saved: 218, present: 0, not_found: ["/path/to/results/VIC/2026-10-02/O-R-6.json", ...]}
+  tab_archive.add(jurisdiction: 'VIC', date: '2026-10-02'){|meeting, path| meeting['raceType'] == 'R'}
+  # => {saved: 218, present: 0, not_found: ["/path/to/results/VIC/2026-10-02/O-R-6.json", ...], other_meeting: ["/path/to/results/VIC/2026-10-02/T-H-1.json", ...]}
 ```
 ```
   /path/to/results/VIC/2026-10-02/meetings.json
   /path/to/results/VIC/2026-10-02/A-R-1.json   # the race link's venue mnemonic, race type and race number
   ...
 ```
-What's already saved isn't asked for again, so a day added again saves only what's missing. `race_types:` saves the races of those types alone, by the race type in each race's link, which can differ from its meeting's; without it, every race is saved. The day's meetings are saved whole.
+What's already saved isn't asked for again, so a day added again saves only what's missing. Given a block, `add` saves the races it chooses alone, calling it with each meeting and the path each of its races would be saved at; without one, every race is saved. A race is named by its link, whose race type can differ from its meeting's. The day's meetings are saved whole.
 
-A day or race TAB has no results for is saved as nothing, and named in `not_found`, so as adding it again later asks again. Meetings overseas can share a venue mnemonic, and so a race's link, which gives one race alone; some such links are not found. Any other error stops the archive, keeping what's saved.
+A day or race TAB has no results for is saved as nothing, and named in `not_found`, so as adding it again later asks again. Meetings overseas can share a venue mnemonic, and so a race's link, which gives one race alone; some such links are not found, and some give another meeting's race. A race whose meeting isn't the one listed, their names compared by their letters alone, whatever the case, is saved as nothing, and named in `other_meeting`, so as adding it again later asks again. Any other error stops the archive, keeping what's saved.
 
 ### Reading results
 

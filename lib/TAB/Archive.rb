@@ -9,18 +9,23 @@ require_relative './Error'
 
 module TAB
   class Archive
-    def add(jurisdiction: nil, date: nil, race_types: nil)
+    def add(jurisdiction: nil, date: nil, &choose)
       validate_args(client: @client, directory: @directory, jurisdiction: jurisdiction, date: date)
-      tally = {saved: 0, present: 0, not_found: []}
+      tally = {saved: 0, present: 0, not_found: [], other_meeting: []}
       date = iso8601_date(date)
-      meetings = find_or_create_day(jurisdiction, date, tally)&.fetch('meetings')
-      race_urls(meetings, race_types).each{|url| add_race(url, tally)} if meetings
+      if meetings = find_or_create_day(jurisdiction, date, tally)&.fetch('meetings')
+        chosen_races(meetings, choose).each do |url, race_meetings|
+          add_race(url, race_meetings, tally)
+        end
+      end
       tally
     end
 
     def dates(jurisdiction: nil)
       validate_args(directory: @directory, jurisdiction: jurisdiction)
-      Dir.glob('*/meetings.json', base: File.join(@directory, jurisdiction)).map{|path| Date.iso8601(File.dirname(path))}.sort
+      Dir.glob('*/meetings.json', base: File.join(@directory, jurisdiction)).map do |path|
+        Date.iso8601(File.dirname(path))
+      end.sort
     end
 
     def day(jurisdiction: nil, date: nil)
@@ -69,26 +74,45 @@ module TAB
     end
 
     def find_or_create_day(jurisdiction, date, tally)
-      find_or_create(day_path(jurisdiction, date), tally){@client.historical_results_service_racing(jurisdiction: jurisdiction, date: date)}
+      find_or_create(day_path(jurisdiction, date), tally) do
+        @client.historical_results_service_racing(jurisdiction: jurisdiction, date: date)
+      end
     end
 
-    def race_urls(meetings, race_types)
-      urls = meetings.flat_map{|meeting| meeting['races'].map{|race| race['_links']['self']}}.uniq
-      race_types ? urls.select{|url| race_types.include?(race_url_parts(url)[:race_type])} : urls
-    end
-
-    def race_url_parts(url)
-      jurisdiction, _, date, venue_mnemonic, race_type, _, race_number = url.split('/').last(7)
-      {jurisdiction:, date:, venue_mnemonic:, race_type:, race_number:}
+    def chosen_races(meetings, choose)
+      meetings.each_with_object(Hash.new{|races, url| races[url] = []}) do |meeting, races|
+        meeting['races'].each do |race|
+          url = race['_links']['self']
+          races[url] << meeting if !choose || choose.call(meeting, race_path(url))
+        end
+      end
     end
 
     def race_path(url)
-      parts = race_url_parts(url)
-      File.join(@directory, parts[:jurisdiction], parts[:date], "#{parts.values_at(:venue_mnemonic, :race_type, :race_number).join('-')}.json")
+      jurisdiction, _, date, venue_mnemonic, race_type, _, race_number = url.split('/').last(7)
+      File.join(@directory, jurisdiction, date, "#{venue_mnemonic}-#{race_type}-#{race_number}.json")
     end
 
-    def add_race(url, tally)
-      find_or_create(race_path(url), tally){@client.follow(url)}
+    def add_race(url, meetings, tally)
+      path = race_path(url)
+      find_or_create(path, tally) do
+        race = @client.follow(url)
+        listed_meeting?(race, meetings) ? race : skip_other_meeting(race, meetings, path, tally)
+      end
+    end
+
+    def skip_other_meeting(race, meetings, path, tally)
+      @logger.warn("TAB gave a race at #{meeting_name(race)}, not #{meetings.map{|meeting| meeting['meetingName']}.join(' or ')}: #{path}") if use_logging?
+      tally[:other_meeting] << path
+      nil
+    end
+
+    def meeting_name(race)
+      race.dig('meeting', 'meetingName')
+    end
+
+    def normalised(name)
+      name.to_s.upcase.delete('^A-Z')
     end
 
     def find_or_create(path, tally)
@@ -96,10 +120,7 @@ module TAB
         tally[:present] += 1
         find(path)
       else
-        body = yield
-        write(path, body)
-        tally[:saved] += 1
-        body
+        create(path, yield, tally)
       end
     rescue TAB::NotFoundError
       @logger.warn("Not found: #{path}") if use_logging?
@@ -111,10 +132,27 @@ module TAB
       File.exist?(path) ? JSON.parse(File.read(path)) : nil
     end
 
+    def create(path, body, tally)
+      return unless body
+      write(path, body)
+      tally[:saved] += 1
+      body
+    end
+
     def write(path, body)
       FileUtils.mkdir_p(File.dirname(path))
       File.write("#{path}.part", JSON.generate(body))
       File.rename("#{path}.part", path)
+    end
+
+    # predicate methods
+
+    def listed_meeting?(race, meetings)
+      meetings.any?{|meeting| same_meeting?(race, meeting)}
+    end
+
+    def same_meeting?(race, meeting)
+      normalised(meeting_name(race)) == normalised(meeting['meetingName'])
     end
 
     def use_logging?

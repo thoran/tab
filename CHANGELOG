@@ -2,27 +2,35 @@
 
 ## 20261209
 
+0.3.0: ~ TAB::Archive#add: A block chooses the races to save, and races from another meeting are skipped.
+
+1. ~ TAB::Archive#add: A block, called with each meeting and each race's path, chooses the races to save, in place of race_types:. A link's race type differs from its meeting's for some thoroughbred meetings, and doesn't tell meetings overseas from those at home.
+2. ~ TAB::Archive#add: A race TAB answers from a meeting other than the one listing its link is skipped, logged, and named in other_meeting:. Meeting names are compared by their letters alone.
+3. ~ test/TAB/Archive_test.rb: The block, and races from another meeting, are tested. The stand-in client's races name their meeting.
+4. ~ README.md: Saving results gives the block and other_meeting.
+5. ~ TAB::VERSION: /0.2.0/0.3.0/
+
 0.2.0: + TAB::Archive#dates, #day and #race, which read back what an archive has saved.
 
 1. + TAB::Archive#dates(jurisdiction:): The days whose meetings are saved, as Dates in order.
 2. + TAB::Archive#day(jurisdiction:, date:): A day's meetings as saved, or nil. The date is taken as #add takes it.
 3. + TAB::Archive#race(race): A race as saved, or nil, given the race from a day's meetings.
 4. ~ TAB::Archive#add: Each race's path is taken wholly from its link, as #race reads it, the jurisdiction and date included.
-5. ~ TAB::VERSION: /0.1.0/0.2.0/
-6. ~ tab.rb.gemspec: ~ spec.description
-7. ~ test/TAB/Archive_test.rb: Reading is tested.
-8. ~ README.md: + Reading results
+5. ~ tab.rb.gemspec: ~ spec.description
+6. ~ test/TAB/Archive_test.rb: Reading is tested.
+7. ~ README.md: + Reading results
+8. ~ TAB::VERSION: /0.1.0/0.2.0/
 
 0.1.0: + TAB::Archive, which saves TAB's results for a day to a directory.
 
 1. + TAB::Archive: initialize(client:, directory:, logger:), add(jurisdiction:, date:, race_types:). Each race is named, and chosen by race type, by its link, whose race type can differ from its meeting's, and is asked for once where two meetings share it. What's already saved isn't asked for again. A day or race not found saves nothing, so as it's asked for again, TAB sometimes saying one it has isn't found. The date is taken as TAB::Client takes it, and the day's meetings saved as 2026-12-02/meetings.json.
 2. ~ TAB::Client#iso8601_date: A date is cast with to_date where it has one, and is otherwise read as ISO 8601, as 2026-12-02 or 20261202. One which isn't a date raises ArgumentError before any request.
-3. ~ TAB::VERSION: /0.0.0/0.1.0/
-4. ~ lib/tab.rb: + require TAB/Archive
-5. ~ tab.rb.gemspec: ~ spec.description
-6. + test/TAB/Archive_test.rb
-7. ~ test/TAB/Client_test.rb: A Time, a date in another ISO 8601 form, and a date which isn't one are tested.
-8. ~ README.md: + Saving results. Errors now covers TAB's false not-found answers, more frequent the closer together the requests, and a date which isn't one being refused. The dates taken are listed.
+3. ~ lib/tab.rb: + require TAB/Archive
+4. ~ tab.rb.gemspec: ~ spec.description
+5. + test/TAB/Archive_test.rb
+6. ~ test/TAB/Client_test.rb: A Time, a date in another ISO 8601 form, and a date which isn't one are tested.
+7. ~ README.md: + Saving results. Errors now covers TAB's false not-found answers, more frequent the closer together the requests, and a date which isn't one being refused. The dates taken are listed.
+8. ~ TAB::VERSION: /0.0.0/0.1.0/
 
 ## 20261203
 
