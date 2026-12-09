@@ -14,8 +14,23 @@ module TAB
       tally = {saved: 0, present: 0, not_found: []}
       date = iso8601_date(date)
       meetings = find_or_create_day(jurisdiction, date, tally)&.fetch('meetings')
-      race_urls(meetings, race_types).each{|url| add_race(url, day_directory(jurisdiction, date), tally)} if meetings
+      race_urls(meetings, race_types).each{|url| add_race(url, tally)} if meetings
       tally
+    end
+
+    def dates(jurisdiction: nil)
+      validate_args(directory: @directory, jurisdiction: jurisdiction)
+      Dir.glob('*/meetings.json', base: File.join(@directory, jurisdiction)).map{|path| Date.iso8601(File.dirname(path))}.sort
+    end
+
+    def day(jurisdiction: nil, date: nil)
+      validate_args(directory: @directory, jurisdiction: jurisdiction, date: date)
+      find(day_path(jurisdiction, iso8601_date(date)))
+    end
+
+    def race(race)
+      validate_args(directory: @directory)
+      find(race_path(race['_links']['self']))
     end
 
     attr_accessor\
@@ -49,34 +64,37 @@ module TAB
       raise ArgumentError, "#{date} is not a date."
     end
 
-    def day_directory(jurisdiction, date)
-      File.join(@directory, jurisdiction, date)
+    def day_path(jurisdiction, date)
+      File.join(@directory, jurisdiction, date, 'meetings.json')
     end
 
     def find_or_create_day(jurisdiction, date, tally)
-      path = File.join(day_directory(jurisdiction, date), 'meetings.json')
-      find_or_create(path, tally){@client.historical_results_service_racing(jurisdiction: jurisdiction, date: date)}
+      find_or_create(day_path(jurisdiction, date), tally){@client.historical_results_service_racing(jurisdiction: jurisdiction, date: date)}
     end
 
     def race_urls(meetings, race_types)
       urls = meetings.flat_map{|meeting| meeting['races'].map{|race| race['_links']['self']}}.uniq
-      race_types ? urls.select{|url| race_types.include?(race_url_parts(url)[1])} : urls
+      race_types ? urls.select{|url| race_types.include?(race_url_parts(url)[:race_type])} : urls
     end
 
     def race_url_parts(url)
-      venue_mnemonic, race_type, _, race_number = url.split('/').last(4)
-      [venue_mnemonic, race_type, race_number]
+      jurisdiction, _, date, venue_mnemonic, race_type, _, race_number = url.split('/').last(7)
+      {jurisdiction:, date:, venue_mnemonic:, race_type:, race_number:}
     end
 
-    def add_race(url, day_directory, tally)
-      path = File.join(day_directory, "#{race_url_parts(url).join('-')}.json")
-      find_or_create(path, tally){@client.follow(url)}
+    def race_path(url)
+      parts = race_url_parts(url)
+      File.join(@directory, parts[:jurisdiction], parts[:date], "#{parts.values_at(:venue_mnemonic, :race_type, :race_number).join('-')}.json")
+    end
+
+    def add_race(url, tally)
+      find_or_create(race_path(url), tally){@client.follow(url)}
     end
 
     def find_or_create(path, tally)
       if File.exist?(path)
         tally[:present] += 1
-        JSON.parse(File.read(path))
+        find(path)
       else
         body = yield
         write(path, body)
@@ -87,6 +105,10 @@ module TAB
       @logger.warn("Not found: #{path}") if use_logging?
       tally[:not_found] << path
       nil
+    end
+
+    def find(path)
+      File.exist?(path) ? JSON.parse(File.read(path)) : nil
     end
 
     def write(path, body)

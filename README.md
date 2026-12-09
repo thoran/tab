@@ -102,6 +102,21 @@ What's already saved isn't asked for again, so a day added again saves only what
 
 A day or race TAB has no results for is saved as nothing, and named in `not_found`, so as adding it again later asks again. Meetings overseas can share a venue mnemonic, and so a race's link, which gives one race alone; some such links are not found. Any other error stops the archive, keeping what's saved.
 
+### Reading results
+
+An archive reads back what it's saved, without a client or a browser:
+```ruby
+  tab_archive = TAB::Archive.new(directory: '/path/to/results')
+  tab_archive.dates(jurisdiction: 'VIC')
+  # => [#<Date: 2026-10-01>, #<Date: 2026-10-02>, ...]
+  day = tab_archive.day(jurisdiction: 'VIC', date: '2026-10-02')
+  # => {"meetings" => [...]}, as from TAB::Client#historical_results_service_racing
+  race = day['meetings'].first['races'].first
+  tab_archive.race(race)
+  # => {"meeting" => {...}, "runners" => [...], ...}, as from TAB::Client#follow
+```
+`dates` lists the days whose meetings are saved. `day` takes its date as `add` does. `race` takes a race from a day's meetings, and reads the file its link names. A day or race not saved is `nil`.
+
 ## Tests
 
 `rake test` runs the tests, with a stand-in for the browser. `rake test:live` asks TAB itself, so it starts Chrome and wants an Australian connection.

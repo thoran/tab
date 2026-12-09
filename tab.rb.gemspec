@@ -15,7 +15,7 @@ Gem::Specification.new do |spec|
   spec.version = TAB::VERSION
 
   spec.summary = "A client for TAB's (tab.com.au) historical racing results."
-  spec.description = "Get a day's race meetings, and each race's runners, finishing positions, fixed odds, tote dividends and pools, from TAB's (tab.com.au) historical results API, and save them to a directory, a day at a time."
+  spec.description = "Get a day's race meetings, and each race's runners, finishing positions, fixed odds, tote dividends and pools, from TAB's (tab.com.au) historical results API, and save them to a directory, a day at a time, and read them back."
 
   spec.author = 'thoran'
   spec.email = 'code@thoran.com'

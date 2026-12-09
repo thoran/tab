@@ -177,4 +177,76 @@ describe TAB::Archive do
       _(error.message).must_equal('client, directory, jurisdiction, date are missing.')
     end
   end
+
+  describe "reading" do
+    before do
+      TAB::Archive.new(client: stand_in_client, directory: @directory).add(jurisdiction: 'VIC', date: '2026-12-02')
+    end
+
+    let(:archive){TAB::Archive.new(directory: @directory)}
+
+    describe "#dates" do
+      it "lists the days saved for the jurisdiction, as Dates in order" do
+        FileUtils.mkdir_p(File.join(@directory, 'VIC/2026-11-30'))
+        File.write(File.join(@directory, 'VIC/2026-11-30/meetings.json'), JSON.generate(results))
+        _(archive.dates(jurisdiction: 'VIC')).must_equal([Date.new(2026, 11, 30), Date.new(2026, 12, 2)])
+      end
+
+      it "leaves out a day whose meetings aren't saved" do
+        FileUtils.mkdir_p(File.join(@directory, 'VIC/2026-12-01'))
+        File.write(File.join(@directory, 'VIC/2026-12-01/M-R-1.json'), '{}')
+        _(archive.dates(jurisdiction: 'VIC')).must_equal([Date.new(2026, 12, 2)])
+      end
+
+      it "lists none for a jurisdiction with nothing saved" do
+        _(archive.dates(jurisdiction: 'NSW')).must_equal([])
+      end
+
+      it "names each missing argument" do
+        error = _{TAB::Archive.new.dates}.must_raise(ArgumentError)
+        _(error.message).must_equal('directory, jurisdiction are missing.')
+      end
+    end
+
+    describe "#day" do
+      it "gives the day's meetings as saved" do
+        _(archive.day(jurisdiction: 'VIC', date: '2026-12-02')).must_equal(results)
+      end
+
+      it "takes the date as #add does" do
+        _(archive.day(jurisdiction: 'VIC', date: Date.new(2026, 12, 2))).must_equal(results)
+        _(archive.day(jurisdiction: 'VIC', date: '20261202')).must_equal(results)
+      end
+
+      it "gives nil for a day not saved" do
+        _(archive.day(jurisdiction: 'VIC', date: '2026-12-03')).must_be_nil
+      end
+
+      it "refuses a date which isn't one" do
+        error = _{archive.day(jurisdiction: 'VIC', date: '2026-02-30')}.must_raise(ArgumentError)
+        _(error.message).must_equal('2026-02-30 is not a date.')
+      end
+
+      it "names each missing argument" do
+        error = _{TAB::Archive.new.day}.must_raise(ArgumentError)
+        _(error.message).must_equal('directory, jurisdiction, date are missing.')
+      end
+    end
+
+    describe "#race" do
+      it "gives a race of the day's meetings as saved" do
+        race = archive.day(jurisdiction: 'VIC', date: '2026-12-02')['meetings'].first['races'].last
+        _(archive.race(race)).must_equal({'runners' => [{'runnerName' => 'R/races/2'}]})
+      end
+
+      it "gives nil for a race not saved" do
+        _(archive.race({'_links' => {'self' => race_url('M', 'R', 3)}})).must_be_nil
+      end
+
+      it "names the missing directory" do
+        error = _{TAB::Archive.new.race({'_links' => {'self' => race_url('M', 'R', 1)}})}.must_raise(ArgumentError)
+        _(error.message).must_equal('directory is missing.')
+      end
+    end
+  end
 end
